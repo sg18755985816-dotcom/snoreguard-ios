@@ -1,0 +1,56 @@
+name: Build iOS IPA (SnoreGuard)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - "ios/**"
+      - ".github/workflows/build-ios-ipa.yml"
+
+jobs:
+  build-ipa:
+    name: Build Unsigned SnoreGuard.ipa
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show available Xcode version
+        run: |
+          xcodebuild -version
+          xcodebuild -list -project ios/SnoreGuard/SnoreGuard.xcodeproj
+
+      - name: Build unsigned Release SnoreGuard.app (iOS 16+)
+        run: |
+          xcodebuild \
+            -project ios/SnoreGuard/SnoreGuard.xcodeproj \
+            -scheme SnoreGuard \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package SnoreGuard.ipa for Sideloadly / AltStore
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/SnoreGuard.app"
+          test -d "$APP_PATH"
+          rm -rf ipa_stage SnoreGuard.ipa
+          mkdir -p ipa_stage/Payload
+          cp -R "$APP_PATH" ipa_stage/Payload/
+          cd ipa_stage
+          zip -r -y ../SnoreGuard.ipa Payload
+          cd ..
+          ls -lh SnoreGuard.ipa
+
+      - name: Upload SnoreGuard.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SnoreGuard-iOS-IPA
+          path: SnoreGuard.ipa
+          retention-days: 30
